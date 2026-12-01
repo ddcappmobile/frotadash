@@ -10,6 +10,7 @@ const Slicers = (() => {
   const MAX_RENDER = 400;
   const selected = Object.fromEntries(FIELDS.map(f => [f.key, new Set()]));
   const available = Object.fromEntries(FIELDS.map(f => [f.key, []]));
+  const sortMode = Object.fromEntries(FIELDS.map(f => [f.key, 'count-desc']));
   const ui = {};
   const listeners = [];
   let openField = null;
@@ -18,13 +19,34 @@ const Slicers = (() => {
   const fmt = n => Number(n || 0).toLocaleString('pt-BR', { maximumFractionDigits: 0 });
   const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const placeholderOf = key => FIELDS.find(f => f.key === key).placeholder;
+  const compareNames = (left, right) => {
+    const a = String(left.name ?? '').trim();
+    const b = String(right.name ?? '').trim();
+    const numeric = /^-?\d+(?:[.,]\d+)?$/;
+    if (numeric.test(a) && numeric.test(b)) return Number(a.replace(',', '.')) - Number(b.replace(',', '.'));
+    return a.localeCompare(b, 'pt-BR', { sensitivity: 'base', numeric: true });
+  };
+
+  function sortItems(key, items) {
+    const mode = sortMode[key];
+    return items.sort((a, b) => {
+      if (mode.startsWith('count-')) {
+        if (a.count === null) return b.count === null ? compareNames(a, b) : 1;
+        if (b.count === null) return -1;
+        const difference = Number(a.count) - Number(b.count);
+        return (mode === 'count-asc' ? difference : -difference) || compareNames(a, b);
+      }
+      const difference = compareNames(a, b);
+      return mode === 'name-asc' ? difference : -difference;
+    });
+  }
 
   // Selected values stay visible even when the current filters leave them without records.
   function itemsFor(key) {
     const term = fold(ui[key].search.value.trim());
     const known = new Set(available[key].map(item => item.name));
     const missing = [...selected[key]].filter(name => !known.has(name)).map(name => ({ name, count: null }));
-    return [...available[key], ...missing].filter(item => !term || fold(item.name).includes(term));
+    return sortItems(key, [...available[key], ...missing].filter(item => !term || fold(item.name).includes(term)));
   }
 
   function renderList(key) {
@@ -85,6 +107,10 @@ const Slicers = (() => {
     const sel = selected[key];
     u.btn.addEventListener('click', () => (openField === key ? close() : open(key)));
     u.search.addEventListener('input', () => renderList(key));
+    u.sort.addEventListener('change', () => {
+      sortMode[key] = u.sort.value;
+      renderList(key);
+    });
     u.all.addEventListener('change', () => {
       for (const item of itemsFor(key)) {
         if (u.all.checked) sel.add(item.name);
@@ -116,6 +142,7 @@ const Slicers = (() => {
           <label><input type="checkbox" class="slicer-all"> Selecionar visíveis</label>
           <span class="slicer-meta"></span>
         </div>
+        <label class="slicer-sort-label">Ordenar por<select class="slicer-sort" aria-label="Ordenar valores do filtro"><option value="count-desc">Quantidade: decrescente</option><option value="count-asc">Quantidade: crescente</option><option value="name-asc">Valor: crescente (numérico)</option><option value="name-desc">Valor: decrescente (numérico)</option></select></label>
         <ul class="slicer-list" role="listbox" aria-multiselectable="true"></ul>
       </div>`;
     host.insertBefore(root, host.querySelector('#clear'));
@@ -125,6 +152,7 @@ const Slicers = (() => {
       summary: root.querySelector('.slicer-summary'),
       panel: root.querySelector('.slicer-panel'),
       search: root.querySelector('.slicer-search'),
+      sort: root.querySelector('.slicer-sort'),
       all: root.querySelector('.slicer-all'),
       meta: root.querySelector('.slicer-meta'),
       list: root.querySelector('.slicer-list'),

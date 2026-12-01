@@ -512,6 +512,7 @@ FACET_CONDITIONS = {
 CACHE_LIMIT = 256
 # Cards pick their own Top N from these longer lists.
 RANK_LIMIT = 50
+DETAIL_PAGE_SIZE = 250
 response_cache: OrderedDict[str, dict] = OrderedDict()
 cache_lock = threading.Lock()
 
@@ -578,19 +579,23 @@ def api_dashboard():
     f = filters_from_request()
     include_details = request.args.get("includeDetalhes", "").strip() == "1"
     include_comparator = request.args.get("includeComparador", "").strip() == "1"
-    return jsonify(cached_dashboard(f, include_details, include_comparator))
+    try:
+        details_page = max(0, int(request.args.get("detalhesPagina", "0")))
+    except ValueError:
+        details_page = 0
+    return jsonify(cached_dashboard(f, include_details, include_comparator, details_page))
 
 
-def cached_dashboard(f: dict[str, list[str]], include_details: bool, include_comparator: bool) -> dict:
-    cache_id = cache_key("dashboard", f, str(include_details), str(include_comparator))
+def cached_dashboard(f: dict[str, list[str]], include_details: bool, include_comparator: bool, details_page: int = 0) -> dict:
+    cache_id = cache_key("dashboard", f, str(include_details), str(include_comparator), str(details_page))
     payload = cache_get(cache_id)
     if payload is None:
-        payload = build_dashboard(f, include_details, include_comparator)
+        payload = build_dashboard(f, include_details, include_comparator, details_page)
         cache_put(cache_id, payload)
     return payload
 
 
-def build_dashboard(f: dict[str, list[str]], include_details: bool, include_comparator: bool) -> dict:
+def build_dashboard(f: dict[str, list[str]], include_details: bool, include_comparator: bool, details_page: int = 0) -> dict:
     wc, params = where_clause(f)
     type_wc, type_params = where_clause(f, type_only=True)
     seg_clause, seg_params = model_segment_condition(f)
@@ -617,16 +622,22 @@ def build_dashboard(f: dict[str, list[str]], include_details: bool, include_comp
         cities = run_query(f"SELECT municipio, sum(qtd) FROM {city_src}{city_wc} GROUP BY 1 ORDER BY 2 DESC LIMIT {RANK_LIMIT}", vw_params, con=con)
         states = run_query(f"SELECT uf, sum(qtd) FROM {src}{vw} GROUP BY 1 ORDER BY 2 DESC", vw_params, con=con)
         details = []
+        details_total = 0
         if include_details:
             details_wc = append_condition(vw, valid_dimension('modelo'))
+            details_wc = append_condition(details_wc, valid_dimension('marca_norm'))
+            details_wc = append_condition(details_wc, f"marca_norm NOT IN {INVALID_BRAND_SQL_LIST} AND length(trim(marca_norm)) > 1")
+            for column in ('marca_norm', 'modelo'):
+                details_wc = append_condition(details_wc, f"{column} NOT IN ('N/I','NI') AND NOT starts_with({column}, 'SEM INFORM') AND NOT starts_with({column}, 'NAO INFORM') AND NOT starts_with({column}, 'NÃO INFORM')")
             details = run_query(f"""
                 SELECT ano_fabricacao, marca_norm, modelo, sum(qtd)
-                FROM {model_src}{append_condition(details_wc, valid_dimension('marca_norm'))}
-                  AND marca_norm NOT IN {INVALID_BRAND_SQL_LIST}
+                     , count(*) OVER () AS total
+                FROM {model_src}{details_wc}
                 GROUP BY 1,2,3
-                ORDER BY 4 DESC
-                LIMIT 250
-            """, vw_params, con=con)
+                ORDER BY 4 DESC, 1 NULLS LAST, 2, 3
+                LIMIT {DETAIL_PAGE_SIZE} OFFSET ?
+            """, [*vw_params, details_page * DETAIL_PAGE_SIZE], con=con)
+            details_total = int(details[0][4]) if details else 0
         top_states = states[:5]
         year_wc = append_condition(vw, "ano_fabricacao IS NOT NULL")
         top_years = run_query(f"SELECT ano_fabricacao, sum(qtd) FROM {src}{year_wc} GROUP BY 1 ORDER BY 2 DESC LIMIT {RANK_LIMIT}", vw_params, con=con)
@@ -691,14 +702,14 @@ def build_dashboard(f: dict[str, list[str]], include_details: bool, include_comp
     cities = aggregate_rank_rows(cities)
 
     details_map: dict[tuple[int | None, str, str], float] = {}
-    for year, row_brand, row_model, qty in details:
+    for year, row_brand, row_model, qty, _ in details:
         clean_brand = normalize_label(row_brand)
         clean_model = normalize_label(row_model)
         if is_invalid_label(clean_brand, reject_single_char=True) or is_invalid_label(clean_model):
             continue
         key = (year, clean_brand, clean_model)
         details_map[key] = details_map.get(key, 0.0) + float(qty or 0)
-    details_clean = sorted(details_map.items(), key=lambda item: item[1], reverse=True)[:250]
+    details_clean = sorted(details_map.items(), key=lambda item: item[1], reverse=True)
 
     common_clean = []
     for uf, row_brand, row_model, qty in common:
@@ -741,6 +752,9 @@ def build_dashboard(f: dict[str, list[str]], include_details: bool, include_comp
         "anos": [{"name": str(r[0]), "value": r[1]} for r in top_years],
         "tipos": [{"name": r[0], "value": r[1]} for r in types],
         "detalhes": [{"ano": row[0][0], "marca": row[0][1], "modelo": row[0][2], "qtd": row[1]} for row in details_clean],
+        "detalhesTotal": details_total,
+        "detalhesPagina": details_page,
+        "detalhesPorPagina": DETAIL_PAGE_SIZE,
         "modeloPorUf": [{"uf": r[0], "marca": r[1], "modelo": r[2], "qtd": r[3]} for r in common_clean],
         "totalTipos": sum(float(r[1] or 0) for r in types),
         "comparador": {

@@ -13,6 +13,7 @@ const $ = id => document.getElementById(id);
 let map, mapLayer, timer, baseLayer;
 let refreshSeq = 0;
 let refreshController = null;
+let detailsPage = 0;
 const FILTER_LABELS = {
   marca: 'Marca',
   modelo: 'Modelo',
@@ -230,6 +231,7 @@ const activePageName = () => document.querySelector('.tab.active')?.dataset?.pag
 
 function withPageFlags(params, page) {
   for (const [key, value] of Object.entries(PAGE_FLAGS[page] || {})) params.set(key, value);
+  if (page === 'frota' || page === 'indicadores') params.set('detalhesPagina', String(detailsPage));
   return params;
 }
 
@@ -362,6 +364,7 @@ async function loadCard(key) {
 
 function onCardFilterChange(key) {
   const def = CARDS[key];
+  if (key === 'details') detailsPage = 0;
   updateCardChips(key);
   if (Object.keys(cardState[key].local).length) loadCard(key);
   else if (pageData[def.page]) {
@@ -540,7 +543,15 @@ function applyCardFilter() {
 function renderDetails(d) {
   const rows = d.detalhes || [];
   const max = Math.max(1, ...rows.map(r => Number(r.qtd || 0)));
-  $('result-count').textContent = `${rows.length} registros exibidos`;
+  const total = Number(d.detalhesTotal || 0);
+  const page = Number(d.detalhesPagina || 0);
+  const pageSize = Number(d.detalhesPorPagina || 250);
+  const first = total ? page * pageSize + 1 : 0;
+  const last = Math.min(total, page * pageSize + rows.length);
+  $('result-count').textContent = total ? `${qFmt(first)}–${qFmt(last)} de ${qFmt(total)} combinações` : '0 combinações';
+  $('details-page-label').textContent = `Página ${qFmt(page + 1)} de ${qFmt(Math.max(1, Math.ceil(total / pageSize)))}`;
+  $('details-prev').disabled = page === 0;
+  $('details-next').disabled = last >= total;
   $('details').innerHTML = rows.map(r => `<tr data-filter-key="modelo" data-filter-value="${esc(r.modelo)}" title="Filtrar ${esc(r.modelo)}"><td>${r.ano ?? '—'}</td><td>${esc(r.marca)}</td><td>${esc(r.modelo)}</td><td class="num">${signalCell(Number(r.qtd || 0), max)}</td></tr>`).join('');
 }
 
@@ -817,11 +828,20 @@ async function checkStatus() {
 
 function changeFilter() {
   clearTimeout(window.refreshTimer);
+  detailsPage = 0;
   window.refreshTimer = setTimeout(refresh, 180);
 }
 
 Slicers.onChange(changeFilter);
 if ($('clear')) $('clear').addEventListener('click', () => Slicers.clearAll());
+if ($('details-prev')) $('details-prev').addEventListener('click', () => {
+  detailsPage = Math.max(0, detailsPage - 1);
+  loadCard('details');
+});
+if ($('details-next')) $('details-next').addEventListener('click', () => {
+  detailsPage += 1;
+  loadCard('details');
+});
 if ($('active-filters')) {
   $('active-filters').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-clear-filter]');
