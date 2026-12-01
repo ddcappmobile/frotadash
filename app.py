@@ -317,21 +317,42 @@ def import_types(con: duckdb.DuckDBPyConnection) -> None:
     workbook.close()
 
 
+PARQUET_TABLES = ("vehicles", "vehicles_uf", "vehicles_city", "vehicle_types")
+
+
+def attach_parquet(con: duckdb.DuckDBPyConnection) -> bool:
+    files = {table: DATA_DIR / f"{table}.parquet" for table in PARQUET_TABLES}
+    if not all(path.exists() for path in files.values()):
+        return False
+    set_phase("Carregando a base pré-processada (Parquet)…")
+    for table, path in files.items():
+        safe_path = path.as_posix().replace("'", "''")
+        con.execute(f"CREATE OR REPLACE VIEW {table} AS SELECT * FROM read_parquet('{safe_path}')")
+    # Parquet files are exported already normalized and rolled up.
+    con.execute("CREATE TABLE IF NOT EXISTS etl_meta(key VARCHAR PRIMARY KEY, value VARCHAR)")
+    con.execute("INSERT OR REPLACE INTO etl_meta VALUES ('data_norm', ?), ('rollup', ?)", [DATA_NORM_VERSION, ROLLUP_VERSION])
+    return True
+
+
 def initialize() -> None:
     try:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         con = duckdb.connect(str(DB_PATH))
         has_vehicles = con.execute("SELECT count(*) FROM information_schema.tables WHERE table_name='vehicles'").fetchone()[0]
         has_types = con.execute("SELECT count(*) FROM information_schema.tables WHERE table_name='vehicle_types'").fetchone()[0]
-        if not has_vehicles:
-            import_brand_model(con)
-        if not has_types:
-            import_types(con)
-        normalize_data(con)
-        build_rollups(con)
+        if has_vehicles or not attach_parquet(con):
+            if not has_vehicles:
+                import_brand_model(con)
+            if not has_types:
+                import_types(con)
+            normalize_data(con)
+            build_rollups(con)
         con.close()
         global read_con
-        read_con = duckdb.connect(str(DB_PATH), read_only=True)
+        # Small hosts (e.g. Render Free, 512 MB) need an explicit cap; DuckDB spills the rest to disk.
+        memory_limit = os.environ.get("DUCKDB_MEMORY_LIMIT", "").strip()
+        config = {"memory_limit": memory_limit} if memory_limit else {}
+        read_con = duckdb.connect(str(DB_PATH), read_only=True, config=config)
         warm_cache()
         with state_lock:
             state.update(ready=True, phase="Dados prontos", error=None)
@@ -733,10 +754,10 @@ def build_dashboard(f: dict[str, list[str]], include_details: bool, include_comp
 
 REF_YEAR = 2026
 REF_MONTH = 10
-MIN_YEAR = 1950
-TIMELINE_FROM = 1970
+MIN_YEAR = 1900
+TIMELINE_FROM = 1900
 RECENT_YEARS = 5
-SHARE_WINDOW = 25
+SHARE_WINDOW = REF_YEAR - MIN_YEAR + 1
 LEADER_COUNT = 6
 RIVAL_COUNT = 50
 MIX_UF_COUNT = 27
