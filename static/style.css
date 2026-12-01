@@ -223,6 +223,7 @@ body {
   left: 0;
   z-index: 60;
   width: max(100%, 300px);
+  max-width: calc(100vw - 24px);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -234,10 +235,9 @@ body {
 }
 
 .slicer-tools {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
   font-size: 11px;
   font-weight: 400;
 }
@@ -249,10 +249,13 @@ body {
   color: var(--text-main);
   font-weight: 500;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .slicer-meta {
   color: var(--text-muted);
+  line-height: 1.25;
+  text-align: right;
 }
 
 .slicer-sort-label {
@@ -940,6 +943,14 @@ tr[data-filter-key]:hover {
   gap: 8px 12px;
 }
 
+.map-card-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .map-card-title {
   flex: 1 1 130px;
   min-width: 0;
@@ -1054,13 +1065,55 @@ tr[data-filter-key]:hover {
 }
 
 .details-pager {
+  grid-area: pager;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
   color: var(--text-muted);
   font-size: 11px;
+}
+
+.details-card-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title tools" "pager pager";
+  align-items: start;
+  justify-content: initial;
+  gap: 8px 12px;
+}
+
+.details-card-head > .details-card-title {
+  grid-area: title;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.details-card-title h2 {
+  margin: 0;
+}
+
+.details-card-title p {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.details-card-tools {
+  grid-area: tools;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.details-page-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
 }
 
 .details-pager button {
@@ -1341,6 +1394,8 @@ footer a {
   }
 
   .topbar {
+    flex-direction: column;
+    align-items: stretch;
     padding: 16px;
     gap: 14px;
   }
@@ -1356,7 +1411,7 @@ footer a {
   }
 
   .filters {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .tabs {
@@ -1409,6 +1464,24 @@ footer a {
   .analysis-grid .span-2,
   .analysis-grid .span-3 {
     grid-column: auto;
+  }
+
+  .details-card-head {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "title" "tools" "pager";
+  }
+
+  .details-card-tools {
+    justify-content: flex-start;
+  }
+
+  .details-pager {
+    align-items: stretch;
+  }
+
+  .details-page-controls {
+    justify-content: space-between;
+    width: 100%;
   }
 
   .kpi-grid {
@@ -1491,6 +1564,8 @@ footer a {
 
   #map {
     height: 220px;
+    min-height: 220px;
+    flex: 0 0 220px;
   }
 
   .heatmap-grid {

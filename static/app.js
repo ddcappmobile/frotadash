@@ -423,7 +423,7 @@ function setupCards() {
     def.page = el.closest('.page')?.id.replace('page-', '');
     el.dataset.card = key;
     cardState[key] = { top: def.top || null, local: {}, search: '', data: null, controller: null, seq: 0 };
-    let head = el.querySelector(':scope > .card-head');
+    let head = el.querySelector(':scope > .card-head') || el.querySelector(':scope > .map-card-head');
     const h2 = el.querySelector(':scope > h2');
     if (!head && h2) {
       head = document.createElement('div');
@@ -435,6 +435,9 @@ function setupCards() {
       head.appendChild(title);
     }
     const tools = buildCardTools(key, def);
+    const toolsHost = el.querySelector(':scope > .map-card-head .map-card-actions')
+      || el.querySelector(':scope > .card-head .details-card-tools')
+      || head;
     const chips = document.createElement('div');
     chips.className = 'card-local hidden';
     chips.addEventListener('click', e => {
@@ -446,7 +449,7 @@ function setupCards() {
     def.chipsEl = chips;
     if (head) {
       head.classList.add('has-tools');
-      head.appendChild(tools);
+      toolsHost.appendChild(tools);
       head.after(chips);
     } else {
       el.classList.add('has-floating-tools');
