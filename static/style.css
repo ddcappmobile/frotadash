@@ -852,6 +852,10 @@ tr[data-filter-key]:hover {
 
 .map-card {
   grid-area: map;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
 }
 
 .city-card {
@@ -928,12 +932,27 @@ tr[data-filter-key]:hover {
   margin-bottom: 8px;
 }
 
-.map-legend {
-  display: inline-flex;
+.map-card-head {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.map-card-title {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+
+.map-card-title h2 {
+  margin: 0;
+}
+
+.map-card-title p {
+  margin: 4px 0 0;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .map-tools {
@@ -960,11 +979,27 @@ tr[data-filter-key]:hover {
   height: 26px;
 }
 
+.map-legend {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.map-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: var(--text-muted);
+}
+
 .map-legend i {
   width: 10px;
   height: 10px;
   border-radius: 50%;
   background: var(--ford-skyview);
+  flex: 0 0 10px;
 }
 
 .map-legend i.low {
@@ -980,8 +1015,10 @@ tr[data-filter-key]:hover {
 }
 
 .map-legend span {
-  margin-right: 6px;
+  min-width: 0;
   font-size: 10px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
 }
 
 .signal-num {
@@ -1049,8 +1086,9 @@ tr[data-filter-key]:hover {
 }
 
 #map {
-  margin-top: 10px;
-  height: calc(100% - 46px);
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 260px;
   border-radius: var(--radius-lg);
   border: 1px solid var(--line-soft);
 }
