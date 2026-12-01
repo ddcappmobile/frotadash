@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Frota Nacional de Veículos · Outubro 2026</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="/static/style.css?v=20261130f">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Frota Nacional de Veículos">
+        <span class="brand-text">Frota Nacional <small>de Veículos</small></span>
+      </a>
+      <div class="filters" id="filters">
+        <button id="clear" class="clear" title="Limpar todos os filtros">Limpar</button>
+      </div>
+    </header>
+    <nav class="tabs" aria-label="Páginas do painel">
+      <button class="tab active" data-page="frota">Frota</button>
+      <button class="tab" data-page="indicadores">Indicadores</button>
+      <button class="tab" data-page="comparador">Comparador</button>
+      <button class="tab" data-page="analise">Análise</button>
+      <div class="tab-status" id="tab-status">Referência: outubro de 2026</div>
+    </nav>
+    <div id="active-filters" class="active-filters hidden" aria-live="polite"></div>
+    <div id="loading" class="loading"><div class="spinner"></div><div><strong>Preparando o painel</strong><p id="loading-text">Conectando às fontes oficiais…</p><small>Na primeira execução, o carregamento pode levar alguns minutos.</small></div></div>
+    <main id="dashboard" class="hidden">
+      <div id="busy" class="busy hidden" role="status" aria-live="polite"><span class="spinner-sm"></span><span id="busy-text">Atualizando dados…</span><span id="busy-time"></span></div>
+      <section id="page-frota" class="page active">
+        <div class="grid fleet-grid">
+          <article class="card total-card"><div class="eyebrow">Frota registrada</div><div class="total" id="total">—</div><div class="total-caption">veículos</div><div class="source-pill">RENAVAM · OUT/2026</div></article>
+          <article class="card chart-card brand-card"><h2>Quantidade por marca</h2><div class="chart-wrap"><canvas id="brandChart"></canvas></div></article>
+          <article class="card chart-card model-card"><h2>Quantidade por modelo</h2><div class="chart-wrap"><canvas id="modelChart"></canvas></div></article>
+          <article class="card map-card"><div class="card-head"><div><h2>Distribuição da frota</h2><p>Bolhas posicionadas nas capitais estaduais; valores agregados por UF.</p></div><div class="map-tools"><label class="map-mode-label">Visualização<select id="map-style" autocomplete="off"><option value="road">Mapa</option><option value="satellite" selected>Satélite</option></select></label><span class="map-legend"><i class="low"></i><span id="legend-low">baixo</span> <i class="mid"></i><span id="legend-mid">médio</span> <i class="high"></i><span id="legend-high">alto</span></span></div></div><div id="map"></div></article>
+          <article class="card chart-card city-card"><h2>Quantidade por município</h2><div class="chart-wrap"><canvas id="cityChart"></canvas></div></article>
+          <article class="card table-card"><div class="card-head"><div><h2>Fabricação, marca e modelo</h2><p>Ordenado pelo número de veículos</p></div><span class="result-count" id="result-count"></span></div><div class="table-scroll"><table><thead><tr><th>Ano</th><th>Marca</th><th>Modelo</th><th class="num">Qtd.</th></tr></thead><tbody id="details"></tbody></table></div></article>
+        </div>
+      </section>
+      <section id="page-indicadores" class="page">
+        <div class="grid indicators-grid">
+          <article class="card chart-card states-card"><h2>Top 5 estados por quantidade</h2><div class="chart-wrap"><canvas id="statesChart"></canvas></div></article>
+          <article class="card chart-card years-card"><h2>Top 10 anos de fabricação</h2><div class="chart-wrap"><canvas id="yearsChart"></canvas></div></article>
+          <article class="card table-card types-card"><div class="card-head"><div><h2>Quantidade por tipo</h2><p>Disponível apenas por UF e município</p></div><span class="types-note">*Novo - Disponível apenas por UF e Município</span></div><div class="table-scroll"><table><thead><tr><th>Tipo de veículo</th><th class="num">Qtd. veículos</th></tr></thead><tbody id="types"></tbody><tfoot><tr><th>Total</th><th class="num" id="types-total"></th></tr></tfoot></table></div></article>
+          <article class="card chart-card municipalities-card"><h2>Top 10 municípios por quantidade</h2><div class="chart-wrap"><canvas id="municipalityChart"></canvas></div></article>
+          <article class="card table-card common-card"><div class="card-head"><div><h2>Modelo mais comum por estado</h2><p>Marca e modelo com maior quantidade em cada UF</p></div></div><div class="table-scroll"><table><thead><tr><th>UF</th><th>Marca</th><th>Modelo</th><th class="num">Qtd.</th></tr></thead><tbody id="common"></tbody></table></div></article>
+        </div>
+      </section>
+      <section id="page-comparador" class="page">
+        <div class="grid comparator-grid">
+          <article class="card chart-card compare-brand-card"><div class="card-head"><div><h2>Comparador de marcas por tipo</h2><p id="compare-segment-caption">Segmento selecionado: TODOS</p></div></div><div class="chart-wrap"><canvas id="compareBrandChart"></canvas></div></article>
+          <article class="card chart-card compare-share-card"><h2>Participação por marca</h2><div class="chart-wrap"><canvas id="compareShareChart"></canvas></div></article>
+          <article class="card table-card compare-table-card"><div class="card-head"><div><h2>Ranking comparativo</h2><p>Use o filtro de tipo para comparar marcas no mesmo segmento</p></div><span class="result-count" id="compare-total"></span></div><div class="table-scroll"><table><thead><tr><th>Marca</th><th>Modelo referência</th><th class="num">Qtd.</th><th class="num">Participação</th></tr></thead><tbody id="compare-table"></tbody></table></div></article>
+        </div>
+      </section>
+      <section id="page-analise" class="page">
+        <div class="grid analysis-grid">
+          <article class="card span-2"><h2>Tendência da frota</h2><p>Indicadores calculados pelo ano de fabricação dos veículos em circulação. Recente = fabricados desde <span class="recent-from">—</span>.</p><div class="kpi-grid" id="analysis-kpis"></div></article>
+          <article class="card"><h2>Leituras automáticas</h2><p>Geradas a partir dos filtros ativos</p><ul class="insights" id="insights"></ul></article>
+          <article class="card chart-card span-2"><h2>Linha do tempo por ano de fabricação</h2><p>Volume em circulação por safra e variação anual. Ano atual é parcial. Clique em uma barra para filtrar o ano.</p><div class="chart-wrap tall"><canvas id="timelineChart"></canvas></div></article>
+          <article class="card chart-card"><h2>Perfil de idade</h2><p>Comportamento de renovação da frota</p><div class="chart-wrap"><canvas id="ageChart"></canvas></div></article>
+          <article class="card chart-card span-2"><h2>Concorrência ao longo do tempo</h2><p>Participação das marcas líderes em cada ano de fabricação</p><div class="chart-wrap tall"><canvas id="shareChart"></canvas></div></article>
+          <article class="card"><h2>Concentração do mercado</h2><p>HHI: abaixo de 1.500 = baixa; acima de 2.500 = alta</p><div class="concentration" id="concentration"></div></article>
+          <article class="card table-card span-3"><div class="card-head"><div><h2>Marcas: participação e momento</h2><p>Δ p.p. = participação entre os recentes (desde <span class="recent-from">—</span>) menos a participação na frota. Clique em uma linha para filtrar a marca.</p></div><span class="result-count" id="rivals-count"></span></div><div class="table-scroll"><table><thead><tr><th>#</th><th>Marca</th><th class="num">Frota</th><th class="num">Part. frota</th><th class="num">Part. recente</th><th class="num">Δ p.p.</th><th class="num">Idade média</th><th>Momento</th></tr></thead><tbody id="rivals"></tbody></table></div></article>
+          <article class="card chart-card"><h2>Tipo de veículo</h2><p>Grupos de tipo (filtros de UF, município e tipo)</p><div class="chart-wrap"><canvas id="typeGroupChart"></canvas></div></article>
+          <article class="card chart-card span-2"><h2>Mix de tipos por UF</h2><p>Participação de cada grupo nas maiores UFs. Clique para filtrar a UF.</p><div class="chart-wrap tall"><canvas id="typeMixChart"></canvas></div></article>
+        </div>
+      </section>
+    </main>
+    <div id="error" class="error hidden"></div>
+    <footer><div>* Dados do RENAVAM/SENATRAN. Referência mensal: outubro de 2026. <a href="https://www.gov.br/transportes/pt-br/assuntos/transito/conteudo-Senatran/frota-de-veiculos-2026" target="_blank" rel="noreferrer">Fonte oficial e arquivos</a></div><div class="footer-meta"><span>Atualizado em 25/11/2026</span><span>feito por Studio</span></div></footer>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/static/slicers.js?v=20261130f"></script>
+  <script src="/static/app.js?v=20261130f"></script>
+</body>
+</html>
